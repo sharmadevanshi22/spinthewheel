@@ -1,0 +1,508 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Amagi - Spin the Support Wheel</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  font-family: Arial, sans-serif;
+  color: white;
+  background: radial-gradient(circle at top, #26345c, #090e20 75%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  overflow-x: hidden;
+  padding: 25px 12px;
+}
+
+h1 {
+  font-size: clamp(30px, 5vw, 54px);
+  margin: 0 0 8px;
+  color: #fff;
+}
+
+.subtitle {
+  color: #cbd5f5;
+  font-size: 18px;
+  margin-bottom: 25px;
+}
+
+.wheel-container {
+  position: relative;
+  width: min(76vw, 480px);
+  aspect-ratio: 1;
+  margin: 10px auto 25px;
+}
+
+canvas {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  border: 9px solid white;
+  box-shadow: 0 0 35px #657dff80;
+  transition: transform 6s cubic-bezier(.12,.75,.15,1);
+}
+
+.pointer {
+  position: absolute;
+  top: -16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+  width: 0;
+  height: 0;
+  border-left: 22px solid transparent;
+  border-right: 22px solid transparent;
+  border-top: 48px solid #ffcf40;
+  filter: drop-shadow(0 3px 5px #000);
+}
+
+.center {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 75px;
+  height: 75px;
+  border-radius: 50%;
+  background: white;
+  color: #14234b;
+  border: 6px solid #ffcf40;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  font-weight: bold;
+  z-index: 2;
+}
+
+button {
+  background: linear-gradient(135deg, #ffbd35, #ff7a36);
+  border: none;
+  border-radius: 40px;
+  padding: 15px 30px;
+  font-size: 18px;
+  font-weight: bold;
+  color: #151a30;
+  cursor: pointer;
+  box-shadow: 0 5px 20px #ff9d3650;
+  margin: 6px;
+}
+
+button:hover { transform: scale(1.04); }
+button:disabled { opacity: .5; cursor: not-allowed; }
+
+#result {
+  display: none;
+  margin-top: 25px;
+  padding: 25px;
+  width: min(92%, 620px);
+  border-radius: 20px;
+  background: #ffffff15;
+  border: 1px solid #ffffff40;
+}
+
+#result h2 {
+  color: #ffcf40;
+  margin-top: 0;
+}
+
+#challenge {
+  font-size: 20px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+#answer {
+  display: none;
+  background: #ffffff20;
+  padding: 18px;
+  border-radius: 12px;
+  line-height: 1.6;
+  text-align: left;
+  white-space: pre-wrap;
+}
+
+#remaining {
+  color: #ffcf40;
+  font-size: 14px;
+}
+
+.footer {
+  margin-top: 30px;
+  color: #aab6d5;
+  font-size: 13px;
+}
+</style>
+</head>
+
+<body>
+
+<h1>🎡 SPIN THE SUPPORT WHEEL</h1>
+<div class="subtitle">
+  Test your skills. Solve the challenge. Become a Support Champion!
+</div>
+
+<div class="wheel-container">
+  <div class="pointer"></div>
+  <canvas id="wheel" width="700" height="700"></canvas>
+  <div class="center">AMAGI</div>
+</div>
+
+<button id="spinBtn" onclick="spinWheel()">🎯 SPIN NOW</button>
+
+<div id="result">
+  <h2 id="category"></h2>
+  <p id="challenge"></p>
+  <p id="remaining"></p>
+  <p id="answer"></p>
+
+  <button id="revealBtn" onclick="revealAnswer()">💡 Reveal Answer</button>
+  <button onclick="nextChallenge()">Next Challenge ➜</button>
+  <button onclick="resetWheel()">🎡 Spin Again</button>
+</div>
+
+<div class="footer">
+  AMAGI PAVILION | THINK FAST. SUPPORT SMART. HAVE FUN!
+</div>
+
+<script>
+const segments = [
+  { name: "🎯 QUICK QUIZ", color: "#F44336" },
+  { name: "🐞 BUG DETECTIVE", color: "#8E44AD" },
+  { name: "⚡ SPEED ROUND", color: "#2471A3" },
+  { name: "🧠 GUESS THE LOG", color: "#138D75" },
+  { name: "🎭 CUSTOMER CHALLENGE", color: "#D68910" },
+  { name: "💡 THINK OUTSIDE", color: "#C0392B" },
+  { name: "🎁 LUCKY SPIN", color: "#2874A6" },
+  { name: "🤝 TEAM CHALLENGE", color: "#6C3483" }
+];
+
+// QUESTION BANK: 15 QUESTIONS PER CATEGORY
+
+const bank = {
+
+"🎯 QUICK QUIZ": [
+["What does RCA stand for?", "Root Cause Analysis. It identifies the underlying reason for an issue."],
+["What does SLA stand for?", "Service Level Agreement. It defines agreed service expectations and response or resolution targets."],
+["What does FCR mean?", "First Contact Resolution. Resolving an issue during the first interaction."],
+["What is a Kubernetes pod?", "The smallest deployable Kubernetes unit. It contains one or more containers."],
+["What does CrashLoopBackOff indicate?", "A container repeatedly starts, crashes and is restarted with increasing delays."],
+["What is a 5xx HTTP error?", "A server-side error. Examples include 500 Internal Server Error and 503 Service Unavailable."],
+["What is the purpose of a readiness probe?", "It checks whether a container is ready to receive traffic."],
+["What does OOMKilled mean?", "A container was terminated because it exceeded its memory limit or the system ran out of memory."],
+["What is a deployment in Kubernetes?", "A controller that manages replicated pods and supports rolling updates and rollbacks."],
+["What is the difference between monitoring and alerting?", "Monitoring collects and displays system health data; alerting notifies teams when defined conditions occur."],
+["What is a pod restart?", "Restarting a container or pod workload to recover from an issue. The exact impact depends on the workload."],
+["What does DNS do?", "It resolves domain names or hostnames to IP addresses."],
+["What is a 404 error?", "The requested resource or endpoint was not found."],
+["What is a 503 error?", "Service Unavailable. The server cannot currently handle the request."],
+["What is an RCA action item?", "A corrective or preventive action intended to address the cause and reduce recurrence."]
+],
+
+"🐞 BUG DETECTIVE": [
+["A customer reports video black. What are your first three checks?", "Check input/source recording, ingest and transcoder logs, and player/output status. Compare timestamps."],
+["A pod is in CrashLoopBackOff. What would you investigate?", "Check pod events, previous container logs, exit code, resource limits, probes and recent changes."],
+["Audio is missing but video is fine. What would you check?", "Inspect audio PID/track presence, codec compatibility, ingest logs, transcoder output and player audio status."],
+["A stream freezes intermittently. What evidence would you collect?", "Exact timestamps, input recording, player logs, network metrics, stream errors and whether the issue affects other outputs."],
+["A customer reports that SCTE markers are missing. What would you verify?", "Check whether SCTE is present in the input, playlist, trigger commands and downstream player/output logs."],
+["A pod is stuck in Pending. What would you check?", "Describe pod events, scheduling constraints, node capacity, taints, affinity and storage requirements."],
+["A customer reports high latency. What is your investigation approach?", "Compare timestamps at ingest, processing and playout stages. Check buffering, network and component metrics."],
+["Only one channel is affected. What does that suggest?", "Start with channel-specific configuration, source, workload, node and recent changes before assuming a platform-wide issue."],
+["A player is repeatedly restarting. What would you collect?", "Previous container logs, exit reason, resource usage, node details, pod events and restart timestamps."],
+["An asset is not downloading. What would you investigate?", "Check asset availability, URL/access permissions, storage capacity, download logs and network connectivity."],
+["A customer reports a black screen after a player restart. What would you verify?", "Check player readiness, source availability, stream connection, output status and recovery timestamps."],
+["A service is returning intermittent 500 errors. What would you check?", "Application logs, dependency health, request IDs, resource utilization and recent deployments."],
+["Only one side of a redundant setup has an issue. What should you compare?", "Compare input, configuration, versions, node type, logs, resource usage and processing paths on both sides."],
+["A service is healthy but the customer still sees an issue. What next?", "Validate the end-to-end media path and customer-visible output rather than relying only on pod health."],
+["A customer reports an issue after a configuration change. What should you do?", "Confirm the change and timestamp, compare before and after behaviour, review impact and involve the responsible team before rollback."]
+],
+
+"⚡ SPEED ROUND": [
+["Explain the difference between a pod restart and a deployment restart.", "A pod restart affects a workload instance. A deployment restart triggers a rollout of the deployment's pods."],
+["You have 30 seconds to explain RCA.", "RCA identifies what happened, why it happened, its impact and the actions needed to prevent recurrence."],
+["What are your first checks when a service is unreachable?", "Check service and pod status, endpoints, DNS, network connectivity, ports and application logs."],
+["What is the difference between 4xx and 5xx errors?", "4xx generally indicates a client/request issue; 5xx indicates a server-side failure."],
+["What would you check first when a pod is Pending?", "Pod events and scheduler messages."],
+["What does exit code 137 commonly indicate?", "The process received SIGKILL. It can be associated with an OOM kill, but verify the termination reason."],
+["How would you explain a temporary workaround to a customer?", "Clearly state what was done, the current status, limitations and the next steps toward a permanent fix."],
+["What is the purpose of logs?", "They provide event and error details to help understand application behaviour and investigate issues."],
+["What is a health check?", "A check used to determine whether a service or container is functioning or ready."],
+["What would you do if an issue cannot be reproduced?", "Collect exact timestamps, examples and environment details, then correlate logs and metrics around the reported event."],
+["What is a rolling deployment?", "A gradual replacement of old application instances with new ones while maintaining service availability where possible."],
+["What is the difference between CPU and memory?", "CPU is processing capacity; memory is working storage used by applications."],
+["Why are timestamps important in troubleshooting?", "They help correlate events across services, logs and systems, especially when time zones differ."],
+["What is a timeout?", "A request or operation did not complete within its configured time limit."],
+["What makes a good customer update?", "A clear summary of findings, impact, current status, next action and expected follow-up."]
+],
+
+"🧠 GUESS THE LOG": [
+["LOG: Warning BackOff: Back-off restarting failed container.", "Meaning: The container is repeatedly failing and Kubernetes is delaying subsequent restart attempts.\n\nNext checks: Previous container logs, exit code, pod events, resource limits and probe configuration."],
+["LOG: dial tcp 10.0.0.5:8080: i/o timeout.", "Meaning: A connection attempt timed out.\n\nNext checks: Network reachability, routing, firewall/security rules, service health and destination response."],
+["LOG: Reason: OOMKilled | Exit Code: 137.", "Meaning: The container was killed, commonly due to memory pressure.\n\nNext checks: Memory usage, limits, application memory behaviour and node pressure."],
+["LOG: HTTP/1.1 404 Not Found.", "Meaning: The requested resource or endpoint could not be found.\n\nNext checks: URL, route, resource ID and service configuration."],
+["LOG: HTTP/1.1 500 Internal Server Error.", "Meaning: The server encountered an internal error.\n\nNext checks: Application logs, stack traces, request IDs and dependency health."],
+["LOG: connect: connection refused.", "Meaning: The destination actively refused the connection.\n\nNext checks: Whether the service is running, listening on the expected port and correctly exposed."],
+["LOG: write: no space left on device.", "Meaning: The filesystem or volume is full.\n\nNext checks: Disk usage, logs, temporary files, volume capacity and cleanup policies."],
+["LOG: x509: certificate has expired or is not yet valid.", "Meaning: The certificate validity check failed.\n\nNext checks: Certificate dates, system time, certificate chain and renewal or deployment status."],
+["LOG: Readiness probe failed: HTTP probe failed with statuscode: 503.", "Meaning: The container is not passing its readiness check.\n\nNext checks: Application health, dependencies, probe configuration and startup time."],
+["LOG: upstream connect error or disconnect/reset before headers.", "Meaning: A proxy could not establish or maintain a connection to its upstream.\n\nNext checks: Upstream health, connectivity, ports and proxy configuration."],
+["LOG: context deadline exceeded.", "Meaning: An operation exceeded its deadline.\n\nNext checks: Slow dependencies, network delays, overloaded services and timeout settings."],
+["LOG: lookup api.example.local: no such host.", "Meaning: DNS resolution failed.\n\nNext checks: Hostname, DNS records, resolver configuration and network connectivity."],
+["LOG: Failed to pull image: ImagePullBackOff.", "Meaning: Image retrieval is failing.\n\nNext checks: Image name and tag, registry availability, credentials and network access."],
+["LOG: The node was low on resource: ephemeral-storage.", "Meaning: The node is under temporary storage pressure and may evict pods.\n\nNext checks: Node disk usage, container logs, writable layers and storage limits."],
+["LOG: SCTE event not received by downstream player.", "Meaning: The event may be missing or delayed somewhere in the media path.\n\nNext checks: Input signal, ingest PID/details, playlist, trigger command, player logs and downstream output. Verify timestamps."]
+],
+
+"🎭 CUSTOMER CHALLENGE": [
+["Customer: Everything is broken! How would you respond?", "Acknowledge the concern, ask for affected channels and timestamps, confirm the impact and begin investigation."],
+["Customer asks for an immediate RCA, but investigation is ongoing. What do you say?", "Share confirmed findings so far, explain that investigation is ongoing and commit to a follow-up with validated details."],
+["Customer reports an issue without timestamps. What would you ask?", "Request the affected channel/feed, date, time and time zone, duration, observed behaviour and an example."],
+["Customer says the issue is still happening after a restart. What next?", "Acknowledge the update, verify current behaviour and collect fresh logs and timestamps. Do not assume the restart resolved the cause."],
+["Customer is frustrated about repeated incidents. How would you respond?", "Acknowledge the repeated impact, explain the investigation and corrective-action plan, and provide clear updates."],
+["Customer asks whether the issue is fixed. You have only a temporary workaround. What do you say?", "Clarify that service has recovered through a workaround, but the permanent fix is still being investigated or planned."],
+["Customer requests a configuration change outside Support's scope. What do you do?", "Explain the ownership boundary politely and coordinate with the responsible team or TAM."],
+["Customer asks why only one channel is affected. How would you explain?", "Explain that the investigation is comparing channel-specific source, configuration and processing paths before identifying the cause."],
+["Customer reports an issue but your monitoring shows everything healthy. What do you do?", "Validate the customer-visible output and correlate the reported time with logs, recordings and metrics."],
+["Customer requests an ETA before engineering confirms one. What should you say?", "Avoid guessing. Share the current status and say you will provide an ETA once the responsible team confirms it."],
+["Customer reports audio and video issues together. What information would you collect?", "Affected channels, exact timestamps, duration, input/output samples and whether audio and video fail simultaneously."],
+["Customer says the issue is intermittent. How do you proceed?", "Ask for multiple examples and correlate each timestamp with logs, metrics and source recordings."],
+["Customer asks for a restart immediately. What should Support consider?", "Assess impact, confirm ownership and approval, collect evidence and coordinate with the responsible team before taking action."],
+["Customer disagrees with the RCA. What is your response?", "Acknowledge their feedback, review the additional evidence and work with engineering to validate or revise the RCA."],
+["Customer asks for an update while L3 is investigating. What do you communicate?", "Provide the latest verified findings, state that L3 is investigating the remaining concern and specify the next update."]
+],
+
+"💡 THINK OUTSIDE": [
+["Suggest one way to reduce repetitive L2 tickets.", "Create searchable troubleshooting SOPs, automate common checks and improve alert quality."],
+["How could AI help a support engineer?", "It can summarize logs, identify patterns, draft updates and suggest investigation paths while engineers validate findings."],
+["Design a dashboard for support engineers. What should it show?", "Service health, channel status, pod restarts, error rates, alerts, recent deployments and incident timelines."],
+["How could you improve handovers between shifts?", "Use a standard template covering impact, timeline, findings, pending actions, owners and next update."],
+["Suggest a way to make RCA preparation faster.", "Use structured incident templates and automatically collect relevant logs, metrics and timestamps."],
+["How would you reduce unnecessary escalations?", "Document troubleshooting steps, define escalation criteria and improve knowledge sharing."],
+["What is one useful automation for a support team?", "A script that gathers pod status, recent events, restart counts and logs for a selected workload."],
+["How can monitoring become more useful?", "Use actionable alerts with clear thresholds, service context, runbooks and ownership."],
+["Suggest an idea to improve customer communication.", "Use consistent updates that separate confirmed facts, ongoing investigation and planned next steps."],
+["How would you make technical knowledge easier to find?", "Maintain a tagged knowledge base with searchable symptoms, error messages, root causes and fixes."],
+["Design a simple incident timeline. What should it contain?", "Customer report, detection, investigation milestones, mitigation, recovery and follow-up actions."],
+["How could you identify recurring incidents?", "Track incident categories, affected components, repeat patterns and root causes over time."],
+["Suggest a way to improve onboarding for new support engineers.", "Build hands-on labs, scenario-based exercises, SOP walkthroughs and a mentorship checklist."],
+["How can support and engineering collaborate better?", "Use clear evidence, reproducible examples, agreed ownership and regular feedback on recurring issues."],
+["If you could automate one manual support task, what would it be?", "Choose a repetitive task such as log collection, health checks or incident report preparation, and explain the time saved."]
+],
+
+"🎁 LUCKY SPIN": [
+["Lucky Spin! Give the visitor a surprise reward.", "🎉 You have won a Pavilion surprise!"],
+["Lucky Spin! Ask the visitor to name one support superpower.", "Your support superpower is officially unlocked!"],
+["Lucky Spin! Give the visitor a bonus point.", "⭐ Bonus point awarded!"],
+["Lucky Spin! Ask the visitor to pick a teammate for a high-five.", "🤝 Team spirit unlocked!"],
+["Lucky Spin! Give the visitor a chance to skip a question.", "🎁 Challenge skipped. Enjoy your lucky moment!"],
+["Lucky Spin! Ask the visitor to share one technical tip.", "💡 Great tip! Knowledge shared is knowledge multiplied."],
+["Lucky Spin! Give the visitor a small gift.", "🎉 Congratulations! Claim your Pavilion gift."],
+["Lucky Spin! Ask the visitor to explain one acronym.", "Quick knowledge challenge completed!"],
+["Lucky Spin! Give the visitor a bonus spin.", "🌀 You earned one bonus spin!"],
+["Lucky Spin! Ask the visitor to describe support in one word.", "🏆 Great! You are officially a Support Champion."],
+["Lucky Spin! Invite the visitor to challenge a teammate.", "🔥 Challenge accepted! Bring your teammate into the game."],
+["Lucky Spin! Award a virtual trophy.", "🏆 Trophy unlocked!"],
+["Lucky Spin! Ask the visitor to share one learning goal.", "🚀 Keep learning and keep growing!"],
+["Lucky Spin! Give the visitor a mystery challenge.", "🎯 Your mystery challenge: teach someone one thing you learned today."],
+["Lucky Spin! Celebrate the visitor.", "🎊 You are a Pavilion star! Thank you for playing."]
+],
+
+"🤝 TEAM CHALLENGE": [
+["Explain how a live video stream travels from ingest to playout.", "Source enters ingest, is processed/transcoded, passed through the required delivery path and reaches the player or output."],
+["Two people: one explains a pod and the other explains a container.", "A pod is a Kubernetes workload unit; a container is the application runtime inside it."],
+["Together, explain how you would investigate video black.", "Check source recording, ingest, processing/transcoder logs, player status and output at the same timestamps."],
+["One person acts as the customer and the other as Support. Handle a video-freeze report.", "Ask for channel, timestamp, duration and impact; acknowledge the issue and explain the investigation steps."],
+["Explain the difference between L2 and L3 responsibilities.", "L2 performs initial investigation, evidence gathering and coordination; L3 handles deeper product or engineering investigation and fixes."],
+["Build a troubleshooting sequence for a pod in CrashLoopBackOff.", "Check pod events, previous logs, exit code, resource usage, probes and recent changes."],
+["Explain why timestamps and time zones matter in an incident.", "They allow teams to correlate events across systems and avoid investigating the wrong time window."],
+["One person explains monitoring; the other explains alerting.", "Monitoring tracks system behaviour; alerting notifies teams when defined conditions are met."],
+["Describe how a customer issue becomes an RCA.", "Capture the report, establish a timeline, gather evidence, identify the cause, validate it and document corrective actions."],
+["Explain how redundant streams help service availability.", "A secondary path can provide an alternative when the primary path fails, depending on the design and failover configuration."],
+["Create a three-step plan for investigating missing SCTE markers.", "Verify input presence, trace playlist/trigger commands and confirm downstream player/output handling."],
+["One person explains DNS; the other explains a connection timeout.", "DNS resolves names to addresses; a timeout means the connection or operation did not complete within the expected time."],
+["Explain why restarting a pod is not always a permanent fix.", "A restart may temporarily restore service without addressing the underlying cause."],
+["Create a customer update using three sentences.", "Acknowledge the issue, share confirmed findings and state the next investigation step or follow-up."],
+["Together, name three ways to prevent recurring incidents.", "Root-cause fixes, monitoring/alert improvements and documented preventive actions."]
+]
+
+};
+
+// WHEEL SETUP
+
+const canvas = document.getElementById("wheel");
+const ctx = canvas.getContext("2d");
+const size = canvas.width;
+const center = size / 2;
+const radius = 330;
+const slice = (Math.PI * 2) / segments.length;
+
+let currentRotation = 0;
+let spinning = false;
+let selectedCategory = null;
+let currentQuestion = null;
+
+const usedQuestions = {};
+
+segments.forEach(segment => {
+  usedQuestions[segment.name] = [];
+});
+
+function drawWheel() {
+  ctx.clearRect(0, 0, size, size);
+
+  segments.forEach((segment, i) => {
+    const start = -Math.PI / 2 + i * slice;
+    const end = start + slice;
+
+    ctx.beginPath();
+    ctx.moveTo(center, center);
+    ctx.arc(center, center, radius, start, end);
+    ctx.closePath();
+    ctx.fillStyle = segment.color;
+    ctx.fill();
+
+    ctx.strokeStyle = "white";
+    ctx.lineWidth = 5;
+    ctx.stroke();
+
+    ctx.save();
+    ctx.translate(center, center);
+    ctx.rotate(start + slice / 2);
+
+    ctx.textAlign = "right";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = "white";
+    ctx.font = "bold 24px Arial";
+    ctx.shadowColor = "#000";
+    ctx.shadowBlur = 3;
+    ctx.fillText(segment.name, radius - 24, 0, 220);
+
+    ctx.restore();
+  });
+}
+
+drawWheel();
+
+// SPIN FUNCTION
+
+function spinWheel() {
+  if (spinning) return;
+
+  spinning = true;
+
+  const button = document.getElementById("spinBtn");
+  button.disabled = true;
+  button.textContent = "🌀 SPINNING...";
+
+  document.getElementById("result").style.display = "none";
+
+  const winner = Math.floor(Math.random() * segments.length);
+  const segmentAngle = 360 / segments.length;
+
+  const targetAngle =
+    (360 - (winner + 0.5) * segmentAngle) % 360;
+
+  const currentNormalized =
+    ((currentRotation % 360) + 360) % 360;
+
+  const extraRotation =
+    (targetAngle - currentNormalized + 360) % 360;
+
+  currentRotation += 1800 + extraRotation;
+
+  canvas.style.transform =
+    `rotate(${currentRotation}deg)`;
+
+  setTimeout(() => {
+    showResult(winner);
+  }, 6100);
+}
+
+// DISPLAY SELECTED CATEGORY
+
+function showResult(winner) {
+  selectedCategory = segments[winner].name;
+
+  document.getElementById("category").textContent =
+    selectedCategory;
+
+  spinning = false;
+
+  const button = document.getElementById("spinBtn");
+  button.disabled = false;
+  button.textContent = "🎯 SPIN NOW";
+
+  loadNextQuestion();
+}
+
+// LOAD A RANDOM QUESTION WITHOUT REPEATS
+
+function loadNextQuestion() {
+  const questions = bank[selectedCategory];
+  const used = usedQuestions[selectedCategory];
+
+  if (used.length >= questions.length) {
+    usedQuestions[selectedCategory] = [];
+  }
+
+  const currentUsed = usedQuestions[selectedCategory];
+
+  const available = questions
+    .map((question, index) => index)
+    .filter(index => !currentUsed.includes(index));
+
+  const randomIndex =
+    available[Math.floor(Math.random() * available.length)];
+
+  currentUsed.push(randomIndex);
+  currentQuestion = questions[randomIndex];
+
+  document.getElementById("challenge").textContent =
+    currentQuestion[0];
+
+  document.getElementById("answer").textContent =
+    "💡 " + currentQuestion[1];
+
+  document.getElementById("answer").style.display = "none";
+  document.getElementById("revealBtn").style.display = "inline-block";
+
+  document.getElementById("remaining").textContent =
+    `${questions.length - currentUsed.length} questions remaining in this category`;
+
+  document.getElementById("result").style.display = "block";
+}
+
+// REVEAL ANSWER
+
+function revealAnswer() {
+  document.getElementById("answer").style.display = "block";
+  document.getElementById("revealBtn").style.display = "none";
+}
+
+// NEXT QUESTION IN SAME CATEGORY
+
+function nextChallenge() {
+  if (!selectedCategory) return;
+  loadNextQuestion();
+}
+
+// SPIN AGAIN
+
+function resetWheel() {
+  if (spinning) return;
+  document.getElementById("result").style.display = "none";
+  spinWheel();
+}
+</script>
+
+</body>
+</html>
